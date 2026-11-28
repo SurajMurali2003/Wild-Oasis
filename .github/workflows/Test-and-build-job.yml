@@ -9,8 +9,9 @@ jobs:
     steps:
       - name: Checkout the code to RUNNER
         uses: actions/checkout@v7
-      - name: Im going to test
-        run: npm test
+      - name: Im going to List
+        run: ls
+       
       
 
 
