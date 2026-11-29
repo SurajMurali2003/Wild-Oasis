@@ -12,8 +12,6 @@ jobs:
       - name: Checkout the code to RUNNER
         uses: actions/checkout@v7
 
-      - name: Im going to List
-        run: ls
 
       - name: Install npm packages
         run: npm ci
@@ -23,7 +21,17 @@ jobs:
         
       - name: Run Playwright Test-case 
         run: npm test
-       
+
+      - name: docker image build
+        run: docker build -t surajsri/wild-oasis-cicd:Gthb-Actn
+
+      - name: Docker Login
+        uses: docker/login-action@v3
+        with:
+          username:${{vars.DOCKER_USER_NAME}}
+          password:${{secrets.DOCKER_PASSWORD}}
+      - name: Docker Images PUSH
+        run: docker push surajsri/wild-oasis-cicd:Gthb-Actn
       
 
 
