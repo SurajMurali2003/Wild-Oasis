@@ -1,7 +1,9 @@
 name: build-&-test demo-project
 
 on: 
-  workflow_dispatch
+  push:
+    branches:
+        - main
 
 jobs:
   build-and-Test-JOB:
@@ -9,9 +11,17 @@ jobs:
     steps:
       - name: Checkout the code to RUNNER
         uses: actions/checkout@v7
+
       - name: Im going to List
         run: ls
-      - name: Playwright Test-case runnning
+
+      - name: Install npm packages
+        run: npm ci
+
+      - name: Installl Chormium
+        run:  npx playwright install --with-deps chromium
+        
+      - name: Run Playwright Test-case 
         run: npm test
        
       
