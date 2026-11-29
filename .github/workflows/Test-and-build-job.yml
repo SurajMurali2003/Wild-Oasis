@@ -12,7 +12,6 @@ jobs:
       - name: Checkout the code to RUNNER
         uses: actions/checkout@v7
 
-
       - name: Install npm packages
         run: npm ci
 
@@ -30,7 +29,7 @@ jobs:
         with:
           username: ${{ vars.DOCKER_USER_NAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
-          
+
       - name: Docker Images PUSH
         run: docker push surajsri/wild-oasis-cicd:Gthb-Actn
       
