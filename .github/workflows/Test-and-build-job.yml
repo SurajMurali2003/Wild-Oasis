@@ -36,17 +36,34 @@ jobs:
         
       - name: Docker Images PUSH
         run: docker push ${{ env.Docker_Image_Name }}
-
+        
   deploy_job:
     needs: build-and-Test-JOB
-    runs-on : ubuntu-latest
-    
+    runs-on: ubuntu-latest
+    env:
+      AWS_DEFAULT_REGION: ap-south-1
+      SECURITY_GROUP_ID: ${{ vars.EC2_SECURITY_GROUP_ID }}
+
     steps:
-      - name: connect to ECR theought SSL
+      - name: Temporarily allow SSH from this runner
+        id: allow-ssh
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          runner_ip=$(curl -4fsS --max-time 15 https://checkip.amazonaws.com)
+          rule_id=$(aws ec2 authorize-security-group-ingress \
+            --group-id "$SECURITY_GROUP_ID" \
+            --protocol tcp --port 22 --cidr "$runner_ip/32" \
+            --query 'SecurityGroupRules[0].SecurityGroupRuleId' \
+            --output text)
+          echo "rule_id=$rule_id" >> "$GITHUB_OUTPUT"
+
+      - name: Pull and list Docker images on EC2
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ vars.HOST_IP }}
-          username: ec2-user 
+          username: ec2-user
           key: ${{ secrets.AWS_EC2_KEY }}
           port: 22
           fingerprint: SHA256:AQWVCAVeFmMQlF8a2R9t0nEdPht8SVwC/LejuXlO65w
@@ -54,7 +71,16 @@ jobs:
             set -e
             sudo -n docker pull "${{ env.Docker_Image_Name }}"
             sudo -n docker images
-            
-      
+
+      - name: Remove temporary SSH access
+        if: ${{ always() && steps.allow-ssh.outputs.rule_id != '' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          RULE_ID: ${{ steps.allow-ssh.outputs.rule_id }}
+        run: |
+          aws ec2 revoke-security-group-ingress \
+            --group-id "$SECURITY_GROUP_ID" \
+            --security-group-rule-ids "$RULE_ID"
 
 
