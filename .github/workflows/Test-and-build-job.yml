@@ -62,17 +62,31 @@ jobs:
           echo "rule_id=$rule_id" >> "$GITHUB_OUTPUT"
 
       - name: Pull and list Docker images on EC2
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ vars.HOST_IP }}
-          username: ec2-user
-          key: ${{ secrets.AWS_EC2_KEY }}
-          port: 22
-          fingerprint: SHA256:AQWVCAVeFmMQlF8a2R9t0nEdPht8SVwC/LejuXlO65w
-          script: |
-            set -e
-            sudo -n docker pull "${{ env.Docker_Image_Name }}"
-            sudo -n docker images
+        shell: bash
+        env:
+          EC2_HOST: ${{ vars.HOST_IP }}
+          EC2_SSH_KEY: ${{ secrets.AWS_EC2_KEY }}
+        run: |
+          umask 077
+          key_dir=$(mktemp -d)
+          trap 'rm -rf "$key_dir"' EXIT
+
+          printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' > "$key_dir/deploy.pem"
+
+          # The ED25519 public host key from your EC2 system log.
+          printf '%s %s\n' "$EC2_HOST" \
+            'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFEDcAw2pAL75kddYWBPxv9HcAvRZrnGGVPToY0sQfd3' \
+            > "$key_dir/known_hosts"
+
+          ssh -i "$key_dir/deploy.pem" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes \
+            -o HostKeyAlgorithms=ssh-ed25519 \
+            -o UserKnownHostsFile="$key_dir/known_hosts" \
+            "ec2-user@$EC2_HOST" \
+            'sudo -n docker pull surajsri/wild-oasis-cicd:Gthb-Actn && sudo -n docker images'
 
       - name: Remove temporary SSH access
         if: ${{ always() && steps.allow-ssh.outputs.rule_id != '' }}
