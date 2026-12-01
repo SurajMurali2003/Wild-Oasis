@@ -36,7 +36,9 @@ jobs:
         
       - name: Docker Images PUSH
         run: docker push ${{ env.Docker_Image_Name }}
+
         
+
   deploy_job:
     needs: build-and-Test-JOB
     runs-on: ubuntu-latest
