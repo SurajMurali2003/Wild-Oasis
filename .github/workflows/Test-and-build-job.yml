@@ -38,6 +38,7 @@ jobs:
         run: docker push ${{ env.Docker_Image_Name }}
 
   deploy_job:
+    needs: build-and-Test-JOB
     runs-on : ubuntu-latest
     
     steps:
@@ -46,10 +47,13 @@ jobs:
         with:
           host: ${{ vars.HOST_IP }}
           username: ec2-user 
-          password: ${{ secrets.AWS_EC2_KEY }}
+          key: ${{ secrets.AWS_EC2_KEY }}
           port: 22
+          fingerprint: SHA256:AQWVCAVeFmMQlF8a2R9t0nEdPht8SVwC/LejuXlO65w
           script: |
-            docker pull ${{env.Docker_Image_Name}}
+            set -e
+            sudo -n docker pull "${{ env.Docker_Image_Name }}"
+            sudo -n docker images
             
       
 
