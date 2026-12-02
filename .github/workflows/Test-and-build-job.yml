@@ -85,8 +85,29 @@ jobs:
             -o StrictHostKeyChecking=yes \
             -o HostKeyAlgorithms=ssh-ed25519 \
             -o UserKnownHostsFile="$key_dir/known_hosts" \
-            "ec2-user@$EC2_HOST" \
-            'sudo -n docker pull surajsri/wild-oasis-cicd:Gthb-Actn && sudo -n docker images'
+                        "ec2-user@$EC2_HOST" 'bash -se' <<'REMOTE'
+          image='${{ env.Docker_Image_Name }}'
+          container='wild-oasis'
+
+          # Download the new image before stopping the current container.
+          sudo -n docker pull "$image"
+
+          # Replace the previous container if it exists.
+          if sudo -n docker container inspect "$container" >/dev/null 2>&1; then
+            sudo -n docker stop "$container"
+            sudo -n docker rm "$container"
+          fi
+
+          sudo -n docker run -d \
+            --name "$container" \
+            --restart unless-stopped \
+            -p 80:80 \
+            "$image"
+
+          curl -fsS --retry 5 --retry-connrefused --retry-delay 2 \
+            http://127.0.0.1/ >/dev/null
+          sudo -n docker ps --filter "name=^/${container}$"
+          REMOTE
 
       - name: Remove temporary SSH access
         if: ${{ always() && steps.allow-ssh.outputs.rule_id != '' }}
